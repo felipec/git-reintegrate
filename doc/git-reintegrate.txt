@@ -69,7 +69,7 @@ If no base is specified, 'master' is assumed.
 
 --[no-]autocontinue::
 	Continues automatically if the rerere mechanism manages to resolve all
-	conflicts during a merge.
+	conflicts during a merge or a fixup.
 
 --list::
 	List all the current integration branches.
