@@ -470,13 +470,23 @@ def cmd_merge(message, branch_to_merge, *args)
   $merged << branch_to_merge
 end
 
+def rerere_resolved?
+  # No conflicts are left, and the resolutions are staged.
+  %x[git ls-files --unmerged].empty? && !system(*%w[git diff --cached --quiet])
+end
+
 def cmd_fixup(message, fixup_commit, *args)
   puts "Fixing up with #{fixup_commit}"
 
-  system(*%w[git cherry-pick --no-commit], fixup_commit)
+  pick_opts = %w[--no-commit]
+  pick_opts << '--rerere-autoupdate' if $autocontinue
+
+  system(*%w[git cherry-pick], *pick_opts, fixup_commit)
   if not $?.success?
-    File.write($fixup_file, fixup_commit)
-    raise Integration::Stop, ''
+    if not ($autocontinue && rerere_resolved?)
+      File.write($fixup_file, fixup_commit)
+      raise Integration::Stop, ''
+    end
   end
   system({ 'EDITOR' => ':' }, *%w[git commit --amend -a])
   raise Integration::Stop, '' unless $?.success?
