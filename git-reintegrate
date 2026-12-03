@@ -473,7 +473,11 @@ end
 def cmd_fixup(message, fixup_commit, *args)
   puts "Fixing up with #{fixup_commit}"
 
-  system(*%w[git cherry-pick --no-commit], fixup_commit) &&
+  system(*%w[git cherry-pick --no-commit], fixup_commit)
+  if not $?.success?
+    File.write($fixup_file, fixup_commit)
+    raise Integration::Stop, ''
+  end
   system({ 'EDITOR' => ':' }, *%w[git commit --amend -a])
   raise Integration::Stop, '' unless $?.success?
 end
@@ -540,22 +544,37 @@ end
 def do_continue
   $branch = get_head_file
 
-  if File.exist?("#{$git_dir}/MERGE_HEAD")
+  merging = File.exist?("#{$git_dir}/MERGE_HEAD")
+  fixing_up = File.exist?($fixup_file)
+
+  if merging || fixing_up
     # We are being called to continue an existing operation,
     # without the user having manually committed the result of
     # resolving conflicts.
     system(*%w[git update-index --ignore-submodules --refresh]) &&
       system(*%w[git diff-files --quiet --ignore-submodules]) ||
       die("You must edit all merge conflicts and then mark them as resolved using git add")
+  end
 
+  if merging
     system(*%w[git commit --quiet --no-edit])
     die "merge_head" unless $?.success?
+  end
+
+  if fixing_up
+    # The conflicted fixup has been resolved, squash it in and don't
+    # apply it again.
+    system({ 'EDITOR' => ':' }, *%w[git commit --quiet --amend -a])
+    die "Failed to amend with the fixup" unless $?.success?
+    File.delete($fixup_file)
   end
 
   $merged = File.read($merged_file).split("\n")
 
   File.open($insns) do |f|
-    Integration.run(f)
+    integration = Integration.new(f)
+    integration.commands.shift if fixing_up
+    integration.run
   end
 end
 
@@ -729,6 +748,7 @@ $prefix_file = "#{$state_dir}/prefix"
 $insns = "#{$state_dir}/instructions"
 $into_file = "#{$state_dir}/into"
 $autocontinue_file = "#{$state_dir}/autocontinue"
+$fixup_file = "#{$state_dir}/fixup"
 
 case $actions.first
 when :continue

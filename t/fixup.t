@@ -70,4 +70,23 @@ test_expect_success 'check fixup squashed' '
 	)
 '
 
+test_expect_success 'conflicting fixup' '
+	git checkout branch2 &&
+	commit_file fixup branch2 &&
+	git checkout pu &&
+	test_must_fail git reintegrate --rebuild &&
+	echo resolved > fixup &&
+	git add fixup &&
+	git reintegrate --continue &&
+	git symbolic-ref HEAD > actual &&
+	echo refs/heads/pu > expect &&
+	test_cmp expect actual &&
+	git rev-parse branch2 > expect &&
+	git rev-parse HEAD^2 > actual &&
+	test_cmp expect actual &&
+	echo resolved > expect &&
+	test_cmp expect fixup &&
+	git diff --exit-code HEAD
+'
+
 test_done
