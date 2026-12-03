@@ -540,7 +540,7 @@ end
 def do_continue
   $branch = get_head_file
 
-  if File.exists?("#{$git_dir}/MERGE_HEAD")
+  if File.exist?("#{$git_dir}/MERGE_HEAD")
     # We are being called to continue an existing operation,
     # without the user having manually committed the result of
     # resolving conflicts.
